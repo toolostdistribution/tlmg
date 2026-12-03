@@ -28,6 +28,11 @@ const OFFICES: OfficeLocation[] = [
   { city: 'Toronto', country: 'Canada', role: 'Too Lost Music Group', lng: -79.3832, lat: 43.6532, address: '', photo: '/offices/toronto.jpg' },
 ]
 
+// Zoom at which the globe's diameter fills ~90% of the container height.
+function globeZoomFor(height: number) {
+  return Math.log2((height * 0.9 * Math.PI) / 512)
+}
+
 function createDotPatternImage(size: number, dotRadius: number, color: [number, number, number, number]): ImageData {
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -52,7 +57,7 @@ export function DotMap() {
   function selectOffice(index: number) {
     setActiveOffice(index)
     const office = OFFICES[index]
-    map.current?.panTo([office.lng, office.lat], { duration: 800 })
+    map.current?.easeTo({ center: [office.lng, office.lat], duration: 1200 })
   }
 
   useEffect(() => {
@@ -104,10 +109,8 @@ export function DotMap() {
         glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
       },
       center: [OFFICES[0].lng, OFFICES[0].lat],
-      zoom: 1.15,
-      minZoom: 1.15,
-      maxZoom: 1.15,
-      projection: 'mercator',
+      zoom: globeZoomFor(mapContainer.current.clientHeight),
+      projection: 'globe',
       interactive: true,
       scrollZoom: false,
       dragPan: true,
@@ -133,6 +136,14 @@ export function DotMap() {
       if (logo) (logo as HTMLElement).style.display = 'none'
       const attrib = mapContainer.current?.querySelector('.mapboxgl-ctrl-attrib')
       if (attrib) (attrib as HTMLElement).style.display = 'none'
+
+      m.setFog({
+        color: bgColor,
+        'high-color': bgColor,
+        'horizon-blend': 0.02,
+        'space-color': bgColor,
+        'star-intensity': 0,
+      })
 
       const patternSize = 6
       const imageData = createDotPatternImage(patternSize, 1.2, dotColorRgba)
@@ -253,6 +264,11 @@ export function DotMap() {
       m.on('mouseleave', 'offices-dot', () => {
         m.getCanvas().style.cursor = ''
       })
+    })
+
+    map.current.on('resize', () => {
+      const m = map.current
+      if (m) m.setZoom(globeZoomFor(m.getContainer().clientHeight))
     })
 
     return () => {
